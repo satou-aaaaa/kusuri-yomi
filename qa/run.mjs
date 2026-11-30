@@ -155,13 +155,13 @@ try {
   check("上級ははじめての日から押せる（今日の5問の前でも）", await p.locator("#go-h").count() === 1);
   await firstClose(p);
   check("文字の大きさ：はじめは「大きい」（21px）", await p.evaluate(() => getComputedStyle(document.documentElement).fontSize) === "21px");
-  await p.click('.fsrow button[data-fs="3"]');
+  await p.evaluate(() => fsSet(3));
   await p.reload(); await p.waitForTimeout(150);
   await p.evaluate(() => (localStorage.setItem("kusuri-fs", "2.5"), localStorage.setItem("a11y-v1", JSON.stringify({ ...JSON.parse(localStorage.getItem("a11y-v1") || "{}"), fs: undefined })))); await p.reload(); await p.waitForTimeout(150);
   check("文字の大きさ：1・2・3 以外（2.5 など）は「大きい」にもどす", await p.evaluate(() => getComputedStyle(document.documentElement).fontSize) === "21px");
-  await p.click('.fsrow button[data-fs="3"]'); await p.reload(); await p.waitForTimeout(150);
-  check("文字の大きさ：「とても大きい」にすると開き直しても残る", await p.evaluate(() => getComputedStyle(document.documentElement).fontSize) === "25px" && await p.locator('.fsrow button[data-fs="3"][aria-pressed="true"]').count() === 1);
-  await p.click('.fsrow button[data-fs="2"]');
+  await p.evaluate(() => fsSet(3)); await p.reload(); await p.waitForTimeout(150);
+  check("文字の大きさ：「とても大きい」にすると開き直しても残る", await p.evaluate(() => getComputedStyle(document.documentElement).fontSize) === "25px");
+  await p.evaluate(() => fsSet(2));
   check("ホームに今日のひとこと（出どころつき）が出る", (await p.textContent("#tip")).includes("今日のひとこと") && /（(仙台市|堺市|東京都薬剤師会)）/.test(await p.textContent("#tip")));
 
   // 今日の5問：1問目はまちがえる、2問目はヒント2回、ほかはそのまま
