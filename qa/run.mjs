@@ -65,6 +65,22 @@ const near = (t, f, u) => { const [lo, hi] = WIN[t](f); return u >= lo - 15 && u
   for (const k of G.KINDS) for (let i = 0; i < 50; i++) { const P = G.make(`${k.id}|len${i}`);
     if ([...P.why].length > 120) long.push(k.id + ":説明"); if ([...k.look].length > 45) long.push(k.id + ":ヒント"); if (P.bag.some((l) => [...l].length > 18)) long.push(k.id + ":袋"); if (P.opts.some((o) => [...o].length > 32)) long.push(k.id + ":選び肢"); if ([...P.scene].length > 80) long.push(k.id + ":場面"); }
   check("文は短く：説明120字・ヒント45字・袋の1行18字・選び肢32字・場面80字以内", !long.length, [...new Set(long)].join(","));
+  // 手がかりで当たらない（shared-workflows scripts/game-fun.mjs の目安。2026-12-22 正解だけ長い問題 33%・7種類で100%、数の選び肢は正解がいつも真ん中だった）
+  {
+    let all = 0, longN = 0; const badLong = [], badMid = [];
+    for (const k of G.KINDS) {
+      let n = 0, l = 0, nn = 0, ends = 0;
+      for (let i = 0; i < 100; i++) {
+        const P = G.make(`${k.id}|cue${i}`), at = P.opts.indexOf(P.ans); n++;
+        if (P.opts.every((o, j) => j === at || o.length < P.ans.length)) l++;
+        const v = P.opts.map((o) => parseInt(o, 10)), a = parseInt(P.ans, 10);
+        if (/^\d+(錠|日分|回)$/.test(P.ans) && P.opts.every((o) => /^\d+(錠|日分|回)$/.test(o))) { nn++; if (a === Math.min(...v) || a === Math.max(...v)) ends++; }
+      }
+      all += n; longN += l; if (l / n > 0.4) badLong.push(`${k.id} ${l}/${n}`);
+      if (nn >= 50 && ends / nn < 0.2) badMid.push(`${k.id} 端 ${ends}/${nn}`);
+    }
+    check("手がかりで当たらない：正解だけ長い問題は全体・どの種類も4割以下、数の選び肢は正解が小さい・大きい端にも来る", longN / all <= 0.4 && !badLong.length && !badMid.length, `${longN}/${all} ${badLong.join(",")} ${badMid.join(",")}`);
+  }
 }
 {
   // 今日の5問・上級の組み方（3年分）
