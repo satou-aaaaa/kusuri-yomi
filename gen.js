@@ -30,8 +30,17 @@
     for (const c of [...cands, ...spare]) { if (c && c !== ans && !out.includes(c)) out.push(c); if (out.length === 3) break; }
     return shuffle(R, [ans, ...out]);
   }
-  const numOpts = (R, ans, cands) => opts(R, ans + "錠", cands.filter((v) => v > 0 && Number.isInteger(v)).map((v) => v + "錠"), [ans + 1, ans + 2, ans + 3, ans - 1, ans * 2, ans + 10].filter((v) => v > 0).map((v) => v + "錠"));
-  const dayOpts = (R, ans, cands) => opts(R, ans + "日分", cands.filter((v) => v > 0 && Number.isInteger(v)).map((v) => v + "日分"), [ans + 1, ans + 2, ans - 1, ans + 3, ans * 2].filter((v) => v > 0).map((v) => v + "日分"));
+  // 数の選び肢：答えが大きさの順で 1〜4 番目のどこに来るかをでたらめに決める（2026-12-22 いつも真ん中で、真ん中を選ぶだけで当たった）。
+  // まちがいは「ありがちな まちがい（cands）」を先に使い、足りなければ ans±1・±2・±3 などで補う。
+  function numOpts4(R, ans, cands, unit) {
+    const rank = ri(R, 0, 3), ok = (v) => Number.isInteger(v) && v > 0 && v !== ans, uniq = (a) => a.filter((v, i) => a.indexOf(v) === i);
+    const lows = uniq([...cands.filter((v) => ok(v) && v < ans), ans - 1, ans - 2, ans - 3].filter((v) => ok(v) && v < ans));
+    const highs = uniq([...cands.filter((v) => ok(v) && v > ans), ans + 1, ans + 2, ans + 3, ans * 2, ans + 10].filter((v) => ok(v) && v > ans));
+    const r = Math.min(rank, lows.length), out = [...lows.slice(0, r), ...highs.slice(0, 3 - r)];
+    return shuffle(R, [ans, ...out].map((v) => v + unit));
+  }
+  const numOpts = (R, ans, cands) => numOpts4(R, ans, cands, "錠");
+  const dayOpts = (R, ans, cands) => numOpts4(R, ans, cands, "日分");
   const meal = (R) => { const [n, a, b] = pick(R, MEALS), s = step(R, a, b, 15), e = s + pick(R, [20, 30]); return { n, s, e }; };
   const ateLine = (m) => `${m.n}ごはんを ${fmt(m.s)}から ${fmt(m.e)}まで 食べます。`;
   const TIMES = ["1日1回", "1日2回", "1日3回"];
@@ -58,7 +67,7 @@
     { id: "mizu", lv: 0, name: "何で飲む", look: "のどや食道に薬が残らないようにするには？", make(R) {
       const ans = "コップ1杯ほどの 水か ぬるま湯";
       return { bag: [pick(R, TIMES) + " 食後", `1回1錠（${pick(R, PILLS)}）`], scene: "薬を飲むときの 飲みもの。", q: "何で飲む？", ans,
-        opts: opts(R, ans, pickN(R, ["ひと口ほどの 少しの 水", "コップ1杯ほどの 牛乳", "コップ1杯ほどの ジュース", "コップ1杯ほどの お酒"], 3)), why: "コップ1杯ほどの水かぬるま湯で飲みます。水が少ないと、薬がのどや食道に残ることがあります。牛乳やジュース、お酒で効き目が変わることもあります。", src: ["sakai", "toyaku"],
+        opts: opts(R, ans, pickN(R, ["ひと口ほどの 少しの 水だけ", "コップ1杯ほどの 冷えた 牛乳", "コップ1杯ほどの 甘い 果物ジュース", "コップ1杯ほどの 少し薄めた お酒"], 3)), why: "コップ1杯ほどの水かぬるま湯で飲みます。水が少ないと、薬がのどや食道に残ることがあります。牛乳やジュース、お酒で効き目が変わることもあります。", src: ["sakai", "toyaku"],
         facts: { t: "fixed" } }; } },
     { id: "ichinichi", lv: 0, name: "1日に何錠", look: "1日の回数と、1回の数を かけましょう。", make(R) {
       const n = ri(R, 2, 3), m = ri(R, 1, 3), ans = n * m;
@@ -87,23 +96,23 @@
         opts: opts(R, ans, ["毎食後 かならず（毎日 3回）", "毎朝 起きてすぐ（毎日 1回）", "寝る前に 毎日（毎日 1回）"]), why: "「頓服」は、症状が出たときなど、必要なときに飲む薬です。", src: ["sendai", "nagano"],
         facts: { t: "tonpuku", sym } }; } },
     { id: "hokan", lv: 1, name: "しまう所", look: "薬は、光・熱・しめり気で 変わることがあります。", make(R) {
-      const ans = "日の当たらない、しめり気の少ない所（子どもの手の届かない所）";
+      const ans = "日かげで しめり気の少ない、子どもの手の届かない所";
       return { bag: [pick(R, TIMES) + " 食後", `1回1錠（${pick(R, PILLS)}）`], scene: "薬を 家に持って帰りました。", q: "どこに しまう？", ans,
-        opts: opts(R, ans, pickN(R, ["日の当たる 明るい 窓辺（よく見える所）", "ストーブの そばの たな（あたたかい所）", "お風呂場の たな（毎日 必ず通る所）", "子どもの手の届く 低いたな（取り出しやすい所）", "別の空きびんに 入れかえて 台所の たな"], 3)),
+        opts: opts(R, ans, pickN(R, ["日の当たる 明るい 窓辺（いつでも よく見える所）", "ストーブの そばの たな（いつも あたたかい所）", "お風呂場の たな（毎日 必ず通る、湯気の多い所）", "子どもの手の届く 低いたな（自分で取り出しやすい所）", "別の空きびんに 入れかえて、台所の 明るい たな"], 3)),
         why: "直射日光・高い温度・しめり気をさけ、子どもの手の届かない所にしまいます。別の入れものに移しかえません。", src: ["sendai", "toyaku"], facts: { t: "fixed" } }; } },
     { id: "yameru", lv: 1, name: "よくなったら", look: "薬をやめるかどうかは、だれが決める？", make(R) {
       const d = pick(R, [5, 7, 10]), k = ri(R, 2, d - 2), ans = "自分で決めずに、医師や薬剤師に 相談する";
       return { bag: ["1日3回 毎食後", "1回1錠", `${d}日分`], scene: `${k}日飲んだら、具合が よくなりました。`, q: "のこりの薬は？", ans,
-        opts: opts(R, ans, ["自分で決めて 飲むのを やめる", "次の回に 2回分 飲んで 早く終える", "同じような具合の 家族に あげる"]),
+        opts: opts(R, ans, ["自分で決めて、飲むのを やめる", "次の回に 2回分 まとめて 飲んで、早く終わらせる", "同じような具合の 家族に、のこりを 全部あげる"]),
         why: "よくなったように見えても、自分の判断でやめません。医師や薬剤師に相談します。", src: ["sendai", "sakai", "toyaku"], facts: { t: "fixed" } }; } },
     { id: "ageru", lv: 1, name: "人にあげない", look: "出してもらった薬は、だれのための薬？", make(R) {
-      const who = pick(R, ["家族", "友だち", "となりの人"]), ans = "あげない（自分のための薬）";
-      return { bag: ["1日2回 朝・夕食後", "1回1錠", "7日分"], scene: `${who}が「同じ具合だから 少しちょうだい」と 言います。`, q: "どうする？", ans,
-        opts: opts(R, ans, ["半分 あげる", "1回分だけ あげる", "袋ごと あげる"]), why: "出してもらった薬は、その人のための薬です。ほかの人にあげません。", src: ["sakai", "toyaku"], facts: { t: "fixed" } }; } },
+      const who = pick(R, ["家族", "友だち", "となりの人", "職場の人", "親せき", "ご近所の人"]), n = ri(R, 2, 3), d = pick(R, [5, 7, 10]), ans = "あげない（自分のための薬）";
+      return { bag: [`1日${n}回 ${WHEN[n]}`, "1回1錠", `${d}日分`], scene: `${who}が「同じ具合だから 少しちょうだい」と 言います。`, q: "どうする？", ans,
+        opts: opts(R, ans, ["半分だけ 分けてあげる", "こまっているので、1回分だけ あげる", "袋ごと そのまま あげる"]), why: "出してもらった薬は、その人のための薬です。ほかの人にあげません。", src: ["sakai", "toyaku"], facts: { t: "fixed" } }; } },
     { id: "kigen", lv: 1, name: "使用期限", look: "期限が過ぎた薬は、開けていなくても…？", make(R) {
-      const ans = "使わない";
+      const ans = "開けていなくても 使わない";
       return { bag: ["かぜ薬（市販）", `使用期限 ${2020 + ri(R, 0, 4)}年${ri(R, 1, 12)}月`], scene: "棚の奥から、まだ開けていない 古い薬が 出てきました。期限は 過ぎています。", q: "どうする？", ans,
-        opts: opts(R, ans, ["開けていないので 使う", "半分の量なら 使う", "冷蔵庫で 冷やしてから 使う"]), why: "使用期限が過ぎた薬は、開けていなくても使いません。", src: ["sakai"], facts: { t: "fixed" } }; } },
+        opts: opts(R, ans, ["開けていないので そのまま 使う", "半分の量なら 使う", "冷蔵庫で 冷やしてから 使う"]), why: "使用期限が過ぎた薬は、開けていなくても使いません。", src: ["sakai"], facts: { t: "fixed" } }; } },
     { id: "megusuri", lv: 1, name: "目薬の量", look: "目に入る量は 思ったより 少ないです。", make(R) {
       const ans = "1滴";
       return { bag: [`目薬 1日${ri(R, 2, 4)}回`, pick(R, ["両目に さす", "右目に さす", "左目に さす"])], scene: pick(R, ["目薬を さします。", "朝の目薬を さします。", "寝る前の目薬を さします。"]), q: "片目に 1回 何滴で 十分？", ans,
@@ -112,7 +121,7 @@
       const ans = "5分ほど あけて、もう1本を さす";
       const n = ri(R, 2, 4), t = pick(R, ["朝", "昼", "夜"]);
       return { bag: [`目薬A 1日${n}回`, `目薬B 1日${n}回`], scene: `${t}、2本の目薬を 同じ時間に さします。`, q: "どうさす？", ans,
-        opts: opts(R, ans, ["すぐ続けて さす", "2本を まぜてから さす", "1日おきに かわりばんこに さす"]), why: "2種類の目薬は、ほかに指示がなければ、およそ5分あけてさします。", src: ["sakai"], facts: { t: "fixed" } }; } },
+        opts: opts(R, ans, ["すぐ続けて、もう1本を さす", "2本を 1つの容器で まぜてから さす", "1日おきに かわりばんこに さす"]), why: "2種類の目薬は、ほかに指示がなければ、およそ5分あけてさします。", src: ["sakai"], facts: { t: "fixed" } }; } },
     { id: "shippu", lv: 1, name: "湿布とお風呂", look: "はがしてから お風呂まで、少し時間を とります。", make(R) {
       const b = step(R, 1110, 1290, 15), ans = fmt(b - 30) + "（お風呂の30分前）";
       return { bag: ["湿布 1日1回 はる"], scene: `夜 ${fmt(b)}に お風呂に入ります。`, q: "湿布は いつ はがす？", ans,
@@ -120,15 +129,15 @@
         facts: { t: "fixed" } }; } },
     // ---- むずかしい ----
     { id: "wasure1", lv: 2, name: "飲み忘れ（すぐ気づく）", look: "次に飲む時間まで、まだ たっぷりあります。", make(R) {
-      const e = step(R, 420, 480, 15), now = e + pick(R, [30, 45, 60]), lunch = step(R, 720, 780, 15), ans = "気づいた今、1回分を 飲む";
+      const e = step(R, 420, 480, 15), now = e + pick(R, [30, 45, 60]), lunch = step(R, 720, 780, 15), ans = "気づいた今、すぐ 1回分を 飲む";
       return { bag: ["1日3回 毎食後", "1回1錠"], scene: `朝ごはんは ${fmt(e)}に 食べ終わりました。${fmt(now)}、朝の分を 飲み忘れていたと 気づきました。昼ごはんは ${fmt(lunch)}から。`, q: "どうする？", ans,
-        opts: opts(R, ans, ["昼ごはんのあとに 2回分 まとめて飲む", "今 2回分 飲む", "今日の分は 全部 やめる"]),
+        opts: opts(R, ans, ["昼ごはんのあとに 朝の分と 2回分 まとめて飲む", "今 すぐ 2回分 まとめて 飲む", "今日の分は もう 全部 やめる"]),
         why: "気づいたときに あまり時間がたっていなければ、すぐ1回分を飲みます。2回分をまとめて飲みません（薬によってちがうので、前もって医師・薬剤師に聞いておくと安心です）。", src: ["sakai", "sendai"],
         facts: { t: "missEarly", now, next: lunch } }; } },
     { id: "wasure2", lv: 2, name: "飲み忘れ（次が近い）", look: "次に飲む時間が、もうすぐ来ます。", make(R) {
-      const lunch = step(R, 720, 780, 15), now = lunch - pick(R, [15, 20, 30]), ans = "忘れた分は飲まず、昼ごはんのあとの分から いつもどおり";
+      const lunch = step(R, 720, 780, 15), now = lunch - pick(R, [15, 20, 30]), ans = "忘れた分は飲まず、昼食後から いつもどおり";
       return { bag: ["1日3回 毎食後", "1回1錠"], scene: `${fmt(now)}、朝の分を 飲み忘れていたと 気づきました。昼ごはんは ${fmt(lunch)}から。`, q: "どうする？", ans,
-        opts: opts(R, ans, ["昼ごはんのあとに 2回分 まとめて飲む", "今 1回分飲み、昼ごはんのあとにも 飲む", "今 2回分 飲む"]),
+        opts: opts(R, ans, ["昼ごはんのあとに 朝の分と 2回分 まとめて飲む", "今 1回分飲んで、昼ごはんのあとにも 1回分 飲む", "今 すぐ 2回分 まとめて 飲む"]),
         why: "次に飲む時間が近いときは、忘れた分は飲まず、次から指示どおりに飲みます。2回分をまとめて飲みません（薬によってちがうので、前もって医師・薬剤師に聞いておくと安心です）。", src: ["sakai", "sendai"],
         facts: { t: "missLate", now, next: lunch } }; } },
     { id: "nokori", lv: 2, name: "のこりは何錠", look: "飲んだ日数のぶんを、全部の数から ひきましょう。", make(R) {
@@ -144,18 +153,18 @@
     { id: "kumi", lv: 2, name: "2つの袋", look: "袋ごとに 1日の回数を数えて、足しましょう。", make(R) {
       const a = pick(R, [["1日3回 毎食後", 3], ["1日2回 朝・夕食後", 2]]), b = pick(R, [["1日1回 寝る前", 1], ["1日3回 食間", 3], ["1日1回 起床時", 1]]), ans = a[1] + b[1];
       return { bag: ["袋A：" + a[0], "袋B：" + b[0]], scene: "薬の袋が 2つ あります。", q: "1日に 薬を飲むのは 何回？", ans: ans + "回",
-        opts: opts(R, ans + "回", [a[1] + "回", b[1] + "回", ans + 1 + "回", ans - 1 + "回"], [ans + 2 + "回"]), why: `袋Aが1日${a[1]}回、袋Bが1日${b[1]}回。あわせて ${ans}回です。`, src: ["nagano"],
+        opts: numOpts4(R, ans, [a[1], b[1], ans + 1, ans - 1], "回"), why: `袋Aが1日${a[1]}回、袋Bが1日${b[1]}回。あわせて ${ans}回です。`, src: ["nagano"],
         facts: { t: "add", v: [a[1], b[1]] } }; } },
     { id: "grape", lv: 2, name: "飲み合わせ", look: "食べものや飲みものでも、薬の効き方が変わることがあります。", make(R) {
       const ans = "飲む前に、薬剤師に 相談する";
-      const w = pick(R, [["朝", "朝食後"], ["夕", "夕食後"]]), dose = pick(R, ["1回1錠", "1回2錠"]);
-      return { bag: [`血圧の薬 1日1回 ${w[1]}`, dose], scene: `${w[0]}ごはんに、グレープフルーツジュースを 飲みたい。`, q: "どうする？", ans,
+      const w = pick(R, [["朝", "朝食後"], ["昼", "昼食後"], ["夕", "夕食後"]]), dose = pick(R, ["1回1錠", "1回2錠"]), ph = pick(R, ["を 飲みたい。", "が 好きで、飲みたい。"]);
+      return { bag: [`血圧の薬 1日1回 ${w[1]}`, dose], scene: `${w[0]}ごはんに、グレープフルーツジュース${ph}`, q: "どうする？", ans,
         opts: opts(R, ans, ["気にせず いっしょに飲む", "ジュースに 薬を とかして飲む", "ジュースの日は 薬を 2回分飲む"]), why: "グレープフルーツジュースは、血圧を下げる薬などに影響することがあります。薬剤師に相談しましょう。", src: ["toyaku"],
         facts: { t: "fixed" } }; } },
     { id: "goin", lv: 2, name: "まちがえて飲んだ", look: "あとで聞かれることを、先に まとめておきます。", make(R) {
       const ans = "飲んだ薬・時間・量を、すぐ医師か薬剤師に知らせる";
       return { bag: [pick(R, TIMES) + " 食後", `1回1錠（${pick(R, PILLS)}）`], scene: "家の人の薬を、まちがえて 飲んでしまいました。", q: "どうする？", ans,
-        opts: opts(R, ans, ["何もせず、明日の朝まで 家で ようすを見る", "だれにも 言わずに、いつもどおり すごす", "のこりの薬を かくして、だれにも 言わない"]), why: "まちがえて飲んだときは、どんな薬を・いつ・どのくらい飲んだかを、すぐ医師や薬剤師に知らせます。", src: ["toyaku"],
+        opts: opts(R, ans, ["何もせず、明日の朝まで 家で ゆっくり ようすを見る", "だれにも 言わずに、いつもどおり 1日を すごす", "のこりの薬を かくして、家の人にも だれにも 言わない"]), why: "まちがえて飲んだときは、どんな薬を・いつ・どのくらい飲んだかを、すぐ医師や薬剤師に知らせます。", src: ["toyaku"],
         facts: { t: "fixed" } }; } },
   ];
   const BY = Object.fromEntries(KINDS.map((k) => [k.id, k]));
