@@ -51,3 +51,4 @@ node qa/run.mjs   # 問題（23種類×2000問を別の数え方で解き直す�
 - PR の作り方・マージの仕方は satou-aaaaa/shared-workflows の `routines/pr.md`、全体のきまりは `routines/common.md` に従う。
 - CI の部品は shared-workflows の共通部品を呼ぶ。リポジトリ側の .github/workflows には呼び出しと設定値だけを書く。
 - Claude 以外の AI・人が作業するときは、shared-workflows の `routines/tool-map.md` と `routines/without-claude.md` を読む。
+- 2026-12-28 から上級の種類は前の日と重ならないよう回して選ぶ（`hardPick`。5種類から3つをでたらめに選ぶと前の日と6割重なったため。足りない種類は「ふつう」から1つ足す。今日のむずかしい1問は上級の3種類のほかから選ぶ）。それより前の日の問題は変えない。QA が3年分で見る。

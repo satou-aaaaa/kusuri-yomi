@@ -84,18 +84,29 @@ const near = (t, f, u) => { const [lo, hi] = WIN[t](f); return u >= lo - 15 && u
 }
 {
   // 今日の5問・上級の組み方（3年分）
-  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "";
+  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "", prevHk = [];
   const d0 = Date.parse("2026-11-07");
   for (let i = 0; i < 365 * 3; i++) {
     const d = new Date(d0 + i * 864e5).toISOString().slice(0, 10), dl = G.dailyTags(d), hl = G.hardTags(d);
     const dk = dl.map((t) => t.split("|")[0]), hk = hl.map((t) => t.split("|")[0]);
     if (dl.length !== 5 || new Set(dk).size !== 5 || dk.map((k) => G.BY[k].lv).join() !== "0,0,1,1,2") bad.push(d + " 今日");
-    if (hl.length !== 3 || new Set(hk).size !== 3 || hk.some((k) => G.BY[k].lv !== 2) || hk.includes(dk[4])) bad.push(d + " 上級");
+    if (hl.length !== 3 || new Set(hk).size !== 3 || (d >= "2026-12-28" ? hk.filter((k) => G.BY[k].lv === 2).length < 2 || hk.some((k) => G.BY[k].lv < 1) : hk.some((k) => G.BY[k].lv !== 2)) || hk.includes(dk[4]) || (d > "2026-12-28" && prevHk.some((k) => hk.includes(k)))) bad.push(d + " 上級");
+    prevHk = hk;
     if (JSON.stringify(dl) !== JSON.stringify(G.dailyTags(d))) bad.push(d + " 同じにならない");
     if (dk.join() === prev) sameAsPrev++; prev = dk.join();
     if (i < 60) [...dk, ...hk].forEach((k) => cover.add(k));
   }
   check("今日の5問（やさしい2・ふつう2・むずかしい1、種類は重ねない）と上級（むずかしい3・今日のむずかしいと別）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
+  {
+    // 2026-12-28 から上級は前の日と種類が重ならない・それより前の日は旧い選び方のまま（2026-12-26 上級の47〜49%が前の日と同じ種類だった）
+    const FROM = "2026-12-28", d0h = Date.parse("2026-11-17"); let over = 0, tot = 0, ph = null; const changed = [];
+    for (let i = 0; i < 365 * 3; i++) {
+      const d = new Date(d0h + i * 864e5).toISOString().slice(0, 10), hk = G.hardTags(d).map((t) => t.split("|")[0]);
+      if (d < FROM) { const old = (() => { const dh = G.dailyTags(d)[4].split("|")[0], R = G.rng(G.seedOf("hard:" + d)); return G.pickN(R, G.kindsOf(2).filter((x) => x !== dh), 3); })(); if (old.join() !== hk.join()) changed.push(d); }
+      else { if (ph) { tot++; if (hk.some((k) => ph.includes(k))) over++; } ph = hk; }
+    }
+    check(`上級の種類：${FROM} より前の日は変わらない（${changed.length}日ちがい）・以降は前の日と重ならない（${over}/${tot}日）・上級に出る種類は 7 以上`, !changed.length && over === 0 && G.kindsOf(2, "2099-01-01").length >= 7, changed.slice(0, 3).join(","));
+  }
   check("2か月のうちに23種類が全部出る・前の日と同じ組の日が少ない", cover.size === 23 && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
 }
 
